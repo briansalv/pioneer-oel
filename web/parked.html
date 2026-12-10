@@ -1,0 +1,171 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OEL Display</title><style>*{box-sizing:border-box}body{margin:0;background:#000;color:#86e9ff;font:16px system-ui}main{padding:16px}button,select{font:inherit;color:#a6efff;background:#10181b;border:1px solid #31535c;border-radius:8px;padding:10px;min-height:44px}#tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0}#grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.tile{position:relative}.tile>button:first-child{width:100%;display:grid;gap:5px;text-align:left}.tile img{width:100%;aspect-ratio:4/1;object-fit:contain}.star{position:absolute;top:0;right:0;min-height:32px;padding:5px}#view{position:fixed;inset:0;background:black;overflow:hidden}#view[hidden],main[hidden]{display:none}#stage{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%)}canvas{position:absolute;width:100%;height:100%;image-rendering:pixelated}#halo{filter:blur(5px);opacity:.7}#screen{z-index:1}a{color:inherit}</style></head><body><main id="menu"><h2>OEL DISPLAY</h2><p>Parked use only. Stop playback before driving.</p><label><input id="parked" type="checkbox"> I am safely parked</label><div id="tools"><select id="cat"></select><button id="shuffle">Shuffle</button><button id="resume">Last selection</button><label><input id="glow" type="checkbox" checked> Glow</label><label>FPS <select id="fps"><option>12</option><option selected>16</option><option>20</option><option>24</option></select></label><select id="mode"><option value="fit">Fit</option><option value="fill">Zoom / Fill</option><option value="custom">Custom zoom</option></select><label id="zoomRow" hidden><input type="range" id="zoom" min="0" max="100" value="50"><output id="pct">50%</output></label></div><p id="status" role="status"></p><div id="grid"></div><p><a href="https://github.com/youxufkhan/carozerra">Carozerra</a> · <a href="../LICENSE">MIT code license</a>; artwork rights separate.</p></main><div id="view" hidden tabindex="0" role="button" aria-label="Stop and return to menu"><div id="stage"><canvas id="halo"></canvas><canvas id="screen"></canvas></div></div><script>
+const BUILTIN_CLIPS = {
+  Movies: [
+    "movie1.lkd",
+    "movie2.lkd",
+    "movie3.lkd",
+    "movie4.lkd",
+    "movie5.lkd",
+    "movie6.lkd",
+    "movie7.lkd",
+    "movie8_f.lkd",
+    "movie9_f.lkd",
+    "movie10_f.lkd",
+    "alt_airship.lkd",
+    "alt_diverdolphins.lkd",
+    "alt_dragonrider.lkd",
+    "alt_metropolis.lkd",
+    "alt_waterboard.lkd",
+    "alt_wildlife.lkd",
+    "alt_wrc.lkd",
+  ],
+  Backgrounds: ["alt_bgv1.lkd", "alt_bgv2.lkd", "alt_bgv3.lkd", "alt_bgv4.lkd"],
+  Stills: [
+    "still_bgp01.lkd",
+    "still_bgp02.lkd",
+    "still_bgp03.lkd",
+    "still_bgp04.lkd",
+    "still_bgp05.lkd",
+    "still_bgp06.lkd",
+    "still_bgp07.lkd",
+    "still_bgp08.lkd",
+    "still_bgp09.lkd",
+    "still_bgp_f_10.lkd",
+    "still_bgp_f_11.lkd",
+    "still_bgp_f_12.lkd",
+    "still_bgp_f_13.lkd",
+    "still_bgp_f_14.lkd",
+    "still_bgp_f_15.lkd",
+    "still_bgp_f_16.lkd",
+    "still_bgp_f_17.lkd",
+    "still_bgp_f_18.lkd",
+    "alt_still_bgp_e1.lkd",
+    "alt_still_bgp_e2.lkd",
+    "alt_still_bgp_e3.lkd",
+    "alt_still_bgp_e4.lkd",
+    "alt_still_bgp_e5.lkd",
+  ],
+  "Level Meters": [
+    "meter_level01.lkd",
+    "meter_level02.lkd",
+    "meter_level03.lkd",
+    "meter_level04.lkd",
+    "meter_level05.lkd",
+    "meter_level06_f.lkd",
+    "meter_level07_f.lkd",
+    "alt_meter_li01.lkd",
+    "alt_meter_li02.lkd",
+    "alt_meter_li03.lkd",
+    "alt_meter_li04.lkd",
+    "alt_meter_li05.lkd",
+    "alt_meter_li06.lkd",
+    "alt_meter_li07.lkd",
+    "alt_meter_li08.lkd",
+  ],
+  Color: [
+    "color_01_nightcruising.lkd",
+    "color_02_greatbarrierreef.lkd",
+    "color_03_redplanet.lkd",
+    "color_04_island.lkd",
+    "color_05_firedragon.lkd",
+    "color_06_racingcart.lkd",
+    "color_07_motogp.lkd",
+    "color_still_bgp01.lkd",
+    "color_still_bgp02.lkd",
+    "color_still_bgp03.lkd",
+    "color_still_bgp04.lkd",
+    "color_still_bgp05.lkd",
+    "color_still_bgp06.lkd",
+    "color_still_bgp07.lkd",
+    "color_still_bgp08.lkd",
+    "color_still_bgp09.lkd",
+    "color_still_bgp10.lkd",
+    "color_bgv01.lkd",
+    "color_bgv02.lkd",
+    "color_bgv03.lkd",
+    "color_bgv04.lkd",
+    "color_bgv05.lkd",
+    "color_bgv06.lkd",
+    "color_bgv07.lkd",
+  ],
+};
+const ALL_CLIPS = Object.values(BUILTIN_CLIPS).flat();
+function categoryOf(name) {
+  for (const [cat, names] of Object.entries(BUILTIN_CLIPS))
+    if (names.includes(name)) return cat;
+  return "Custom";
+}
+
+
+function u32(dv, o) {
+  return dv.getUint32(o, true);
+}
+
+async function decodeLKD(buf) {
+  const dv = new DataView(buf);
+  const magic = String.fromCharCode(
+    dv.getUint8(0),
+    dv.getUint8(1),
+    dv.getUint8(2),
+    dv.getUint8(3),
+  );
+  if (magic !== "zLKD") throw new Error("not a zLKD file");
+  const frameCount = u32(dv, 16);
+  const ds = new DecompressionStream("gzip");
+  const tarBuf = await new Response(
+    new Blob([buf.slice(20)]).stream().pipeThrough(ds),
+  ).arrayBuffer();
+  const t = new Uint8Array(tarBuf);
+  const size = parseInt(
+    new TextDecoder().decode(t.subarray(124, 136)).replace(/\0.*/, "").trim(),
+    8,
+  );
+  const bmp = tarBuf.slice(512, 512 + size);
+  return { frameCount, canvas: bmpToCanvas(bmp) };
+}
+
+function bmpToCanvas(bmp) {
+  const dv = new DataView(bmp);
+  const dataOff = u32(dv, 10),
+    w = dv.getInt32(18, true),
+    h = dv.getInt32(22, true),
+    bpp = dv.getUint16(28, true);
+  if (bpp !== 24) throw new Error("expected 24bpp BMP, got " + bpp);
+  const bottomUp = h > 0,
+    H = Math.abs(h),
+    stride = (w * 3 + 3) & ~3,
+    px = new Uint8Array(bmp);
+  const cv = document.createElement("canvas");
+  cv.width = w;
+  cv.height = H;
+  const ctx = cv.getContext("2d"),
+    img = ctx.createImageData(w, H),
+    o = img.data;
+  for (let y = 0; y < H; y++) {
+    const srcRow = bottomUp ? H - 1 - y : y,
+      base = dataOff + srcRow * stride;
+    for (let x = 0; x < w; x++) {
+      const s = base + x * 3,
+        d = (y * w + x) * 4;
+      o[d] = px[s + 2];
+      o[d + 1] = px[s + 1];
+      o[d + 2] = px[s];
+      o[d + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  return cv;
+}
+
+const $=n=>document.getElementById(n),get=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}},pretty=n=>n.replace(/\.lkd$/,'').replace(/_/g,' ');
+const fav=new Set(get('fav',[]));let seq=0,raf=0,timer=0,dim=null;
+for(const c of ['All','Favorites',...Object.keys(BUILTIN_CLIPS)])$('cat').add(new Option(c,c));
+function list(){let c=$('cat').value;return c==='All'?ALL_CLIPS:c==='Favorites'?ALL_CLIPS.filter(n=>fav.has(n)):BUILTIN_CLIPS[c]||[]}
+function render(){ $('grid').replaceChildren();for(const n of list()){let t=document.createElement('div'),b=document.createElement('button'),im=document.createElement('img'),f=document.createElement('button');t.className='tile';im.src='previews/'+n.replace(/\.lkd$/,'.png');im.loading='lazy';im.alt='';b.append(im,document.createTextNode(pretty(n)));b.onclick=()=>play(n);f.className='star';f.textContent=fav.has(n)?'★':'☆';f.setAttribute('aria-label','Favorite '+pretty(n));f.onclick=()=>{fav.has(n)?fav.delete(n):fav.add(n);save('fav',[...fav]);render()};t.append(b,f);$('grid').append(t)}}
+function layout(){if(!dim)return;let [w,h]=dim,vw=$('view').clientWidth,vh=$('view').clientHeight,a=Math.min(vw/w,vh/h),b=Math.max(vw/w,vh/h),m=$('mode').value,z=m==='fill'?b:m==='custom'?a+(b-a)*Number($('zoom').value)/100:a;$('stage').style.width=w*z+'px';$('stage').style.height=h*z+'px'}
+function settings(){$('zoomRow').hidden=$('mode').value!=='custom';$('pct').value=$('zoom').value+'%';save('mode',$('mode').value);save('zoom',$('zoom').value);layout()}
+$('mode').value=get('mode','fit');$('zoom').value=get('zoom','50');$('mode').onchange=settings;$('zoom').oninput=settings;settings();window.onresize=layout;
+function stop(){++seq;cancelAnimationFrame(raf);clearTimeout(timer);$('view').hidden=true;$('menu').hidden=false;$('parked').checked=false;dim=null}
+async function play(n,shuffle=false){if(!$('parked').checked){$('status').textContent='Confirm you are parked first.';return}const id=++seq;cancelAnimationFrame(raf);clearTimeout(timer);$('status').textContent='Loading '+pretty(n);try{let r=await fetch('../assets/clips/'+encodeURIComponent(n));if(!r.ok)throw Error('HTTP '+r.status);let {canvas,frameCount}=await decodeLKD(await r.arrayBuffer());if(id!==seq)return;let w=canvas.width,h=canvas.height/frameCount;if(!Number.isInteger(h)||h<1||frameCount<1)throw Error('Invalid dimensions');dim=[w,h];let cs=[$('halo'),$('screen')];for(let c of cs){c.width=w;c.height=h}let ctx=cs.map(c=>c.getContext('2d'));$('halo').style.display=$('glow').checked?'':'none';$('menu').hidden=true;$('view').hidden=false;layout();$('view').focus();save('last',n);$('status').textContent='';let begin=performance.now(),old=-1;function draw(t){if(id!==seq)return;let i=Math.floor(Math.max(0,t-begin)*Number($('fps').value)/1000)%frameCount;if(i!==old){old=i;for(let c of ctx){c.imageSmoothingEnabled=false;c.drawImage(canvas,0,i*h,w,h,0,0,w,h)}}raf=requestAnimationFrame(draw)}raf=requestAnimationFrame(draw);if(shuffle)timer=setTimeout(()=>{let a=list().filter(x=>x!==n);if(a.length)play(a[Math.floor(Math.random()*a.length)],true)},15000)}catch(e){if(id===seq){stop();$('status').textContent=e.message}}}
+$('cat').onchange=render;$('shuffle').onclick=()=>{let a=list();if(a.length)play(a[Math.floor(Math.random()*a.length)],true)};$('resume').onclick=()=>play(get('last','movie1.lkd'));$('view').onclick=stop;$('view').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();stop()}};document.addEventListener('keydown',e=>{if(e.key==='Escape')stop()});document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});render();
+</script></body></html>
